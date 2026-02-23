@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NEXUS PRO — Enterprise Retail Platform</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;background:#06070F;color:#E8EAF6;font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:#1A1C2E;border-radius:2px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(79,126,255,.35)}70%{box-shadow:0 0 0 8px rgba(79,126,255,0)}}
+@keyframes scan{0%{top:0}100%{top:100%}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.spinner{width:18px;height:18px;border:2px solid #1A1C2E;border-top-color:#4F7EFF;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback, createContext, useContext } = React;
+
+// ── CONFIG ────────────────────────────────────────────────────────
+const API_BASE = window.location.origin;  // Same origin — backend serves frontend
+
+// ── THEME ─────────────────────────────────────────────────────────
+const T = {
+  bg:"#06070F",card:"#0D0E1A",cardAlt:"#111225",
+  border:"#1A1C2E",borderHi:"#252840",
+  accent:"#4F7EFF",accentG:"#4F7EFF22",
+  emerald:"#00D68F",emeraldG:"#00D68F18",
+  amber:"#FFB020",amberG:"#FFB02018",
+  rose:"#FF4D6D",roseG:"#FF4D6D18",
+  violet:"#A78BFA",violetG:"#A78BFA18",
+  cyan:"#22D3EE",cyanG:"#22D3EE18",
+  text:"#E8EAF6",muted:"#6B7280",dim:"#2D3048",
+};
+
+const css = `
+.btn{cursor:pointer;border:none;outline:none;font-family:'Plus Jakarta Sans',sans-serif;font-weight:600;transition:all .18s ease;user-select:none;}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:${T.accent};color:#fff;border-radius:10px;padding:10px 20px;font-size:13px;box-shadow:0 4px 20px rgba(79,126,255,.3);}
+.btn-primary:hover{background:#6B8FFF;}
+.btn-ghost{background:${T.cardAlt};color:${T.muted};border-radius:10px;padding:10px 18px;font-size:13px;border:1px solid ${T.border};}
+.btn-ghost:hover{border-color:${T.borderHi};color:${T.text}}
+.btn-success{background:${T.emerald};color:#000;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:700;}
+.btn-danger{background:${T.rose};color:#fff;border-radius:10px;padding:8px 16px;font-size:12px;}
+.card{background:${T.card};border:1px solid ${T.border};border-radius:16px;overflow:hidden;}
+.card-hover{transition:all .2s;cursor:pointer;}
+.card-hover:hover{border-color:${T.borderHi};transform:translateY(-1px);}
+.input{background:${T.cardAlt};border:1px solid ${T.border};border-radius:10px;padding:10px 14px;color:${T.text};font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;outline:none;transition:border-color .2s;width:100%;}
+.input:focus{border-color:${T.accent}}
+.input::placeholder{color:${T.dim}}
+.select{background:${T.cardAlt};border:1px solid ${T.border};border-radius:10px;padding:10px 14px;color:${T.text};font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;outline:none;cursor:pointer;width:100%;}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;font-family:'Fira Code',monospace;}
+.nav-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;cursor:pointer;transition:all .18s;font-size:13px;font-weight:500;color:${T.muted};white-space:nowrap;}
+.nav-link:hover{background:${T.cardAlt};color:${T.text}}
+.nav-link.active{background:${T.accentG};color:${T.accent};font-weight:600}
+.table-head{display:grid;padding:10px 18px;font-size:10.5px;font-weight:700;color:${T.muted};text-transform:uppercase;letter-spacing:.09em;border-bottom:1px solid ${T.border};}
+.table-row{display:grid;padding:13px 18px;font-size:13px;align-items:center;border-bottom:1px solid ${T.border};transition:background .15s;}
+.table-row:hover{background:${T.cardAlt}}
+.table-row:last-child{border-bottom:none}
+.progress{height:5px;background:${T.dim};border-radius:999px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:999px;transition:width 1s ease;}
+.chip{padding:4px 10px;border-radius:8px;font-size:11.5px;font-weight:600;display:inline-block;}
+.divider{height:1px;background:${T.border};margin:12px 0;}
+.stat-card{padding:20px;border-radius:14px;border:1px solid ${T.border};background:${T.card};position:relative;overflow:hidden;transition:all .2s;cursor:pointer;}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--cc,${T.accent});opacity:.6;}
+.stat-card:hover{transform:translateY(-2px);border-color:rgba(79,126,255,.3)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(6px);animation:fadeUp .2s ease;}
+.modal{background:${T.card};border:1px solid ${T.borderHi};border-radius:20px;padding:28px;width:520px;max-width:95vw;box-shadow:0 30px 80px rgba(0,0,0,.6);}
+.mono{font-family:'Fira Code',monospace;}
+.fade-up{animation:fadeUp .3s ease forwards;}
+.glow-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.scanner-beam{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,${T.accent},transparent);animation:scan 1.5s linear infinite;}
+.gridbg{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(${T.border}55 1px,transparent 1px),linear-gradient(90deg,${T.border}55 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 40%,transparent 100%);}
+.sidebar-glow{position:absolute;top:0;left:0;right:0;height:160px;background:radial-gradient(ellipse at 50% -20%,${T.accent}22,transparent 70%);pointer-events:none;}
+.floating-btn{position:fixed;bottom:24px;right:24px;width:54px;height:54px;border-radius:15px;background:linear-gradient(135deg,${T.accent},#7B6FE8);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;box-shadow:0 8px 32px rgba(79,126,255,.45);animation:pulse 2s infinite;z-index:99;transition:transform .2s;}
+.floating-btn:hover{transform:scale(1.1)}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:12px;font-size:13.5px;font-weight:600;z-index:999;animation:fadeUp .3s ease;}
+`;
+
+// ── API CLIENT ────────────────────────────────────────────────────
+const api = async (path, method = 'GET', data = null, token = null) => {
+  const headers = { 'Content-Type': 'application/json' };
+  const t = token || localStorage.getItem('nexus_token');
+  if (t) headers['Authorization'] = `Bearer ${t}`;
+  const opts = { method, headers };
+  if (data) opts.body = JSON.stringify(data);
+  const res = await fetch(`${API_BASE}/api${path}`, opts);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'API Error');
+  return json;
+};
+
+// ── AUTH CONTEXT ──────────────────────────────────────────────────
+const AuthCtx = createContext(null);
+function useAuth() { return useContext(AuthCtx); }
+
+// ── HELPERS ───────────────────────────────────────────────────────
+function Badge({ status }) {
+  const m = {
+    paid:{bg:T.emeraldG,c:T.emerald}, pending:{bg:T.amberG,c:T.amber},
+    refunded:{bg:T.roseG,c:T.rose}, live:{bg:T.emeraldG,c:T.emerald},
+    active:{bg:T.accentG,c:T.accent}, scheduled:{bg:T.amberG,c:T.amber},
+    draft:{bg:T.border,c:T.muted}, Gold:{bg:T.amberG,c:T.amber},
+    Diamond:{bg:T.cyanG,c:T.cyan}, Silver:{bg:T.border,c:T.muted},
+    Bronze:{bg:'#CD7F3218',c:'#CD7F32'}, credit:{bg:T.emeraldG,c:T.emerald},
+    debit:{bg:T.roseG,c:T.rose}, UPI:{bg:T.violetG,c:T.violet},
+    Card:{bg:T.accentG,c:T.accent}, Cash:{bg:T.emeraldG,c:T.emerald},
+    Credit:{bg:T.amberG,c:T.amber}, paused:{bg:T.amberG,c:T.amber},
+  };
+  const s = m[status] || {bg:T.accentG,c:T.accent};
+  return <span className="badge" style={{background:s.bg,color:s.c}}>{status}</span>;
+}
+
+function StatCard({ label, value, sub, color, icon, prefix='' }) {
+  return (
+    <div className="stat-card" style={{'--cc':color}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+        <div>
+          <div style={{fontSize:11,color:T.muted,fontWeight:700,textTransform:'uppercase',letterSpacing:'.09em',marginBottom:10}}>{label}</div>
+          <div style={{fontSize:26,fontWeight:800,letterSpacing:'-.5px'}}>
+            <span style={{fontSize:14,color:T.muted}}>{prefix}</span>
+            {typeof value==='number' ? value.toLocaleString('en-IN') : value}
+          </div>
+          {sub && <div style={{fontSize:12,color:T.muted,marginTop:6}}>{sub}</div>}
+        </div>
+        <div style={{width:42,height:42,borderRadius:12,background:color+'22',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20}}>{icon}</div>
+      </div>
+    </div>
+  );
+}
+
+function Loader() {
+  return (
+    <div style={{display:'flex',alignItems:'center',justifyContent:'center',padding:60,gap:14}}>
+      <div className="spinner"/>
+      <span style={{color:T.muted}}>Loading…</span>
+    </div>
+  );
+}
+
+function Toast({ msg, type }) {
+  const bg = type==='error' ? T.rose : type==='warn' ? T.amber : T.emerald;
+  return <div className="toast" style={{background:bg,color:'#fff'}}>{msg}</div>;
+}
+
+// ── LOGIN PAGE ─────────────────────────────────────────────────────
+function LoginPage({ onLogin }) {
+  const [email, setEmail] = useState('admin@nexuspro.io');
+  const [password, setPassword] = useState('Admin@123');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true); setError('');
+    try {
+      const result = await api('/auth/login', 'POST', { email, password }, 'skip');
+      localStorage.setItem('nexus_token', result.token);
+      onLogin(result.user, result.token);
+    } catch(err) {
+      setError(err.message);
+    } finally { setLoading(false); }
+  };
+
+  return (
+    <div style={{minHeight:'100vh',background:T.bg,display:'flex',alignItems:'center',justifyContent:'center',position:'relative'}}>
+      <div className="gridbg"/>
+      <div style={{position:'relative',zIndex:1,width:400}}>
+        <div style={{textAlign:'center',marginBottom:40}}>
+          <div style={{width:56,height:56,borderRadius:16,background:`linear-gradient(135deg,${T.accent},#7C3AED)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:24,fontWeight:900,color:'#fff',margin:'0 auto 16px',boxShadow:`0 8px 32px ${T.accent}44`}}>N</div>
+          <div style={{fontSize:26,fontWeight:800,letterSpacing:'-.5px'}}>NEXUS PRO</div>
+          <div style={{color:T.muted,fontSize:13,marginTop:4}}>Enterprise Retail Platform</div>
+        </div>
+        <div className="card" style={{padding:32}}>
+          <form onSubmit={submit}>
+            <div style={{marginBottom:16}}>
+              <div style={{fontSize:11,color:T.muted,fontWeight:700,marginBottom:6,textTransform:'uppercase',letterSpacing:'.08em'}}>Email</div>
+              <input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@nexuspro.io" required/>
+            </div>
+            <div style={{marginBottom:24}}>
+              <div style={{fontSize:11,color:T.muted,fontWeight:700,marginBottom:6,textTransform:'uppercase',letterSpacing:'.08em'}}>Password</div>
+              <input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" required/>
+            </div>
+            {error && <div style={{color:T.rose,fontSize:13,marginBottom:16,padding:'10px 14px',background:T.roseG,borderRadius:9,border:`1px solid ${T.rose}33`}}>⚠ {error}</div>}
+            <button className="btn btn-primary" type="submit" disabled={loading} style={{width:'100%',padding:14,fontSize:15,borderRadius:12}}>
+              {loading ? <span className="spinner"/> : '🔐 Sign In'}
+            </button>
+          </form>
+          <div style={{marginTop:24,padding:'16px',background:T.cardAlt,borderRadius:12,border:`1px solid ${T.border}`}}>
+            <div style={{fontSize:11,color:T.muted,fontWeight:700,marginBottom:8}}>DEMO CREDENTIALS</div>
+            {[
+              ['Super Admin','admin@nexuspro.io','Admin@123'],
+              ['Manager','rahul@nexuspro.io','Manager@123'],
+              ['Cashier','priya@nexuspro.io','Cash@123'],
+            ].map(([role,e,p])=>(
+              <div key={role} onClick={()=>{setEmail(e);setPassword(p)}} style={{display:'flex',justifyContent:'space-between',padding:'6px 0',cursor:'pointer',borderBottom:`1px solid ${T.border}`}}>
+                <span style={{fontSize:12,color:T.accent,fontWeight:600}}>{role}</span>
+                <span className="mono" style={{fontSize:11,color:T.muted}}>{e}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────
+function Dashboard() {
+  const [data, setData] = useState(null);
+  const { user } = useAuth();
+
+  useEffect(()=>{
+    api(`/dashboard?branch_id=${user.branch_id}`).then(setData).catch(console.error);
+  },[]);
+
+  if (!data) return <Loader/>;
+
+  const maxRev = Math.max(...(data.weekly_revenue.map(d=>d.revenue)), 1);
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+        <div>
+          <div style={{fontSize:11,color:T.accent,fontWeight:700,textTransform:'uppercase',letterSpacing:'.1em',marginBottom:6}}>⬡ NEXUS PRO — LIVE</div>
+          <h1 style={{fontSize:26,fontWeight:800,letterSpacing:'-.5px'}}>Good day, {user.name.split(' ')[0]} 👋</h1>
+          <div style={{color:T.muted,fontSize:13,marginTop:4}}>{user.branch?.name} · {new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:7,padding:'8px 14px',background:T.emeraldG,borderRadius:10,border:`1px solid ${T.emerald}33`}}>
+          <div className="glow-dot" style={{background:T.emerald,boxShadow:`0 0 0 0 ${T.emerald}55`,animation:'pulse 2s infinite'}}/>
+          <span style={{fontSize:12,color:T.emerald,fontWeight:700}}>LIVE</span>
+        </div>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Today's Revenue" value={data.today_revenue} prefix="₹" sub={`${data.revenue_change_pct>=0?'↑':'↓'} ${Math.abs(data.revenue_change_pct)}% vs yesterday`} color={T.accent} icon="💰"/>
+        <StatCard label="Bills Today" value={data.today_bills} sub="Across all counters" color={T.emerald} icon="🧾"/>
+        <StatCard label="Customers Served" value={data.customers_served} sub="Walk-in + members" color={T.amber} icon="👥"/>
+        <StatCard label="Avg Bill Value" value={data.avg_bill} prefix="₹" sub="Per transaction" color={T.violet} icon="📊"/>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+        <div className="card" style={{padding:24}}>
+          <div style={{fontWeight:700,marginBottom:18}}>Weekly Revenue</div>
+          <div style={{display:'flex',alignItems:'flex-end',gap:6,height:120}}>
+            {data.weekly_revenue.map((d,i)=>{
+              const isToday = i===data.weekly_revenue.length-1;
+              return (
+                <div key={i} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
+                  <div className="mono" style={{fontSize:9,color:isToday?T.accent:T.muted}}>₹{Math.round(d.revenue/1000)||0}K</div>
+                  <div style={{width:'100%',height:`${Math.max((d.revenue/maxRev)*90,4)}px`,borderRadius:'5px 5px 0 0',
+                    background:isToday?`linear-gradient(180deg,${T.accent},${T.violet})`:T.cardAlt,
+                    border:`1px solid ${isToday?T.accent:T.border}`,
+                    boxShadow:isToday?`0 0 16px ${T.accent}33`:'none'}}/>
+                  <div style={{fontSize:10,color:isToday?T.accent:T.muted,fontWeight:isToday?700:400}}>{days[i]||d.date?.slice(-2)}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{padding:'18px 20px',borderBottom:`1px solid ${T.border}`,fontWeight:700}}>Live Recent Bills</div>
+          {data.recent_bills.map((b,i)=>(
+            <div key={i} style={{padding:'11px 18px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${T.border}`}}>
+              <div>
+                <div style={{fontWeight:600,fontSize:13}}>{b.customer_name}</div>
+                <div className="mono" style={{fontSize:10,color:T.muted}}>{b.invoice_no}</div>
+              </div>
+              <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                <Badge status={b.payment_mode}/>
+                <span className="mono" style={{fontWeight:800}}>₹{b.total?.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:14}}>
+        <div className="card" style={{padding:22}}>
+          <div style={{fontWeight:700,marginBottom:16}}>Payment Split Today</div>
+          {data.payment_split.map((p,i)=>(
+            <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
+              <span style={{fontSize:13}}>{p.payment_mode}</span>
+              <div style={{display:'flex',alignItems:'center',gap:10}}>
+                <div style={{width:70,height:5,background:T.dim,borderRadius:999}}>
+                  <div style={{width:`${p.pct||50}%`,height:'100%',background:T.accent,borderRadius:999}}/>
+                </div>
+                <span className="mono" style={{fontSize:12,color:T.accent,minWidth:40}}>₹{p.amount?.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="card" style={{padding:22}}>
+          <div style={{fontWeight:700,marginBottom:14}}>Top Products Today</div>
+          {data.top_products.length===0 ? <div style={{color:T.muted,fontSize:13}}>No sales data yet today</div> :
+            data.top_products.map((p,i)=>(
+              <div key={i} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:`1px solid ${T.border}`}}>
+                <span style={{fontSize:13}}>{p.emoji} {p.name?.split(' ').slice(0,2).join(' ')}</span>
+                <span style={{color:T.muted,fontSize:12}}>{p.qty_sold} sold</span>
+              </div>
+            ))}
+        </div>
+        <div className="card" style={{padding:22}}>
+          <div style={{fontWeight:700,marginBottom:14,display:'flex',justifyContent:'space-between'}}>
+            <span>Low Stock Alert</span>
+            <span className="badge" style={{background:T.roseG,color:T.rose}}>{data.low_stock.length}</span>
+          </div>
+          {data.low_stock.map((p,i)=>(
+            <div key={i} style={{padding:'10px 12px',background:T.roseG,borderRadius:10,marginBottom:8,border:`1px solid ${T.rose}22`}}>
+              <div style={{display:'flex',justifyContent:'space-between'}}>
+                <span style={{fontWeight:600,fontSize:12.5}}>{p.emoji} {p.name?.split(' ').slice(0,2).join(' ')}</span>
+                <span style={{color:T.rose,fontWeight:700,fontSize:12}}>{p.stock} left</span>
+              </div>
+            </div>
+          ))}
+          {data.low_stock.length===0 && <div style={{color:T.emerald,fontSize:13}}>✅ All stock levels OK</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── BILLING / POS ─────────────────────────────────────────────────
+function BillingPOS() {
+  const { user } = useAuth();
+  const [mode, setMode] = useState('barcode');
+  const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [cart, setCart] = useState([]);
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [searchQ, setSearchQ] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [scanFlash, setScanFlash] = useState(false);
+  const [lastScanned, setLastScanned] = useState(null);
+  const [customer, setCustomer] = useState(null);
+  const [discount, setDiscount] = useState(0);
+  const [payMode, setPayMode] = useState('UPI');
+  const [processing, setProcessing] = useState(false);
+  const [paid, setPaid] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (msg, type='success') => {
+    setToast({msg,type});
+    setTimeout(()=>setToast(null), 3000);
+  };
+
+  useEffect(()=>{
+    api(`/products?branch_id=${user.branch_id}`).then(setProducts);
+    api('/customers?limit=100').then(d=>setCustomers(d.customers));
+  },[]);
+
+  const filteredProducts = products.filter(p=>
+    !searchQ ||
+    p.name.toLowerCase().includes(searchQ.toLowerCase()) ||
+    p.barcode.includes(searchQ) ||
+    p.category.toLowerCase().includes(searchQ.toLowerCase())
+  );
+
+  const addToCart = (p) => {
+    if (p.stock === 0) { showToast(`${p.name} is out of stock`,'error'); return; }
+    setCart(prev=>{
+      const ex = prev.find(c=>c.id===p.id);
+      if (ex) {
+        if (ex.qty >= p.stock) { showToast(`Only ${p.stock} units available`,'warn'); return prev; }
+        return prev.map(c=>c.id===p.id?{...c,qty:c.qty+1}:c);
+      }
+      return [...prev,{...p,qty:1}];
+    });
+    setScanFlash(true); setLastScanned(p);
+    setTimeout(()=>setScanFlash(false),600);
+  };
+
+  const handleBarcode = async (e) => {
+    if (e.key==='Enter' && barcodeInput.trim()) {
+      setScanning(true);
+      try {
+        const p = await api(`/products/barcode/${barcodeInput.trim()}?branch_id=${user.branch_id}`);
+        addToCart(p);
+      } catch { showToast('Product not found for barcode: '+barcodeInput,'error'); }
+      setBarcodeInput('');
+      setTimeout(()=>setScanning(false),400);
+    }
+  };
+
+  const simulateScan = () => {
+    if (!products.length) return;
+    setScanning(true);
+    setTimeout(()=>{
+      const p = products[Math.floor(Math.random()*products.length)];
+      addToCart(p); setScanning(false);
+    },1000);
+  };
+
+  const updateQty = (id, delta) => {
+    setCart(prev=>prev.map(c=>c.id===id?{...c,qty:Math.max(0,c.qty+delta)}:c).filter(c=>c.qty>0));
+  };
+
+  const subtotal = cart.reduce((s,c)=>s+c.price*c.qty,0);
+  const taxAmt = cart.reduce((s,c)=>s+(c.price*c.qty*c.tax_pct/100),0);
+  const discAmt = subtotal*discount/100;
+  const total = subtotal + taxAmt - discAmt;
+
+  const processPayment = async () => {
+    if (!cart.length) return;
+    setProcessing(true);
+    try {
+      const billData = {
+        branch_id: user.branch_id,
+        customer_id: customer?.id || null,
+        payment_mode: payMode,
+        discount_pct: discount,
+        paid_amount: total,
+        items: cart.map(c=>({ product_id:c.id, qty:c.qty, unit_price:c.price }))
+      };
+      const bill = await api('/bills','POST',billData);
+      setPaid(bill);
+      showToast(`Bill ${bill.invoice_no} created — ₹${bill.total.toFixed(0)}`);
+      // Update local stock
+      setProducts(prev=>prev.map(p=>{
+        const item = cart.find(c=>c.id===p.id);
+        return item ? {...p, stock: p.stock - item.qty} : p;
+      }));
+      setTimeout(()=>{ setPaid(null); setCart([]); setCustomer(null); setDiscount(0); }, 3500);
+    } catch(err) {
+      showToast(err.message,'error');
+    } finally { setProcessing(false); }
+  };
+
+  return (
+    <div style={{display:'grid',gridTemplateColumns:'1fr 360px',gap:20,height:'100%'}}>
+      {toast && <Toast msg={toast.msg} type={toast.type}/>}
+
+      {/* LEFT */}
+      <div style={{display:'flex',flexDirection:'column',gap:16,overflow:'hidden'}}>
+        <div className="card" style={{padding:18,flexShrink:0}}>
+          <div style={{display:'flex',gap:10,marginBottom:14}}>
+            <div style={{display:'flex',background:T.cardAlt,borderRadius:12,padding:4,border:`1px solid ${T.border}`,gap:4}}>
+              {[['barcode','📷 Scan Barcode'],['manual','✏️ Manual Billing']].map(([m,l])=>(
+                <button key={m} className="btn" onClick={()=>setMode(m)} style={{
+                  padding:'8px 18px',borderRadius:9,fontSize:12.5,fontWeight:600,
+                  background:mode===m?T.accent:'transparent',
+                  color:mode===m?'#fff':T.muted,
+                }}>{l}</button>
+              ))}
+            </div>
+            <button className="btn btn-primary" onClick={simulateScan} disabled={scanning} style={{display:'flex',alignItems:'center',gap:7}}>
+              {scanning?<span className="spinner"/>:'🎯 Simulate Scan'}
+            </button>
+          </div>
+
+          {mode==='barcode' ? (
+            <div>
+              <div style={{background:T.cardAlt,border:`2px solid ${scanFlash?T.emerald:T.accent}`,borderRadius:12,padding:'14px 18px',display:'flex',alignItems:'center',gap:12,transition:'border-color .3s',boxShadow:scanFlash?`0 0 20px ${T.emerald}44`:`0 0 20px ${T.accent}22`}}>
+                <span style={{fontSize:24}}>▤</span>
+                <input className="input mono" value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)} onKeyDown={handleBarcode}
+                  placeholder="Scan barcode or type & press Enter…"
+                  style={{border:'none',background:'transparent',fontSize:14,fontWeight:500}} autoFocus/>
+                {scanning && <div style={{width:70,height:44,background:T.dim,borderRadius:8,position:'relative',overflow:'hidden',flexShrink:0}}><div className="scanner-beam"/></div>}
+              </div>
+              {lastScanned && <div className="fade-up" style={{marginTop:10,padding:'10px 14px',background:T.emeraldG,borderRadius:10,border:`1px solid ${T.emerald}33`,display:'flex',alignItems:'center',gap:10}}>
+                <span style={{fontSize:22}}>{lastScanned.emoji}</span>
+                <div>
+                  <div style={{fontWeight:700,fontSize:13}}>{lastScanned.name} added ✓</div>
+                  <div className="mono" style={{fontSize:11,color:T.muted}}>{lastScanned.barcode}</div>
+                </div>
+                <span style={{marginLeft:'auto',fontWeight:800,color:T.emerald}}>₹{lastScanned.price}</span>
+              </div>}
+              <div style={{marginTop:8,fontSize:11,color:T.muted}}>
+                Try barcodes: {products.slice(0,3).map(p=><code key={p.barcode} onClick={()=>{ setBarcodeInput(p.barcode); }} style={{cursor:'pointer',background:T.dim,padding:'2px 6px',borderRadius:4,margin:'0 3px',color:T.cyan,fontSize:10}}>{p.barcode}</code>)}
+              </div>
+            </div>
+          ) : (
+            <input className="input" value={searchQ} onChange={e=>setSearchQ(e.target.value)} placeholder="🔍 Search products by name, category, or barcode…" style={{fontSize:14,padding:'12px 16px'}}/>
+          )}
+        </div>
+
+        <div style={{flex:1,overflow:'auto'}}>
+          {mode==='manual' ? (
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10}}>
+              {filteredProducts.map((p,i)=>{
+                const inCart=cart.find(c=>c.id===p.id);
+                return (
+                  <div key={i} className="card card-hover" onClick={()=>addToCart(p)} style={{padding:14,borderColor:inCart?T.accent+'55':T.border,boxShadow:inCart?`0 0 16px ${T.accent}22`:'none'}}>
+                    <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}>
+                      <span style={{fontSize:26}}>{p.emoji}</span>
+                      {inCart && <div style={{background:T.accent,color:'#fff',borderRadius:999,width:22,height:22,fontSize:11,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center'}}>{inCart.qty}</div>}
+                    </div>
+                    <div style={{fontWeight:600,fontSize:12.5,marginBottom:3}}>{p.name}</div>
+                    <div style={{fontSize:10,color:T.muted,marginBottom:8}}>{p.category} · {p.stock} in stock</div>
+                    <div style={{display:'flex',justifyContent:'space-between'}}>
+                      <span style={{fontWeight:800,color:T.accent,fontFamily:"'Fira Code'"}}>₹{p.price}</span>
+                      <span style={{fontSize:10,color:T.muted}}>+{p.tax_pct}% GST</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div style={{display:'flex',flexDirection:'column',gap:6}}>
+              {products.map((p,i)=>{
+                const inCart=cart.find(c=>c.id===p.id);
+                return (
+                  <div key={i} className="card card-hover" onClick={()=>addToCart(p)} style={{padding:'12px 16px',display:'flex',alignItems:'center',gap:14,borderColor:inCart?T.accent+'44':T.border}}>
+                    <span style={{fontSize:22,flexShrink:0}}>{p.emoji}</span>
+                    <div style={{flex:1}}>
+                      <div style={{fontWeight:600,fontSize:13}}>{p.name}</div>
+                      <div className="mono" style={{fontSize:10,color:T.muted}}>{p.barcode}</div>
+                    </div>
+                    <div style={{textAlign:'right'}}>
+                      <div style={{fontWeight:800,color:T.accent}}>₹{p.price}</div>
+                      <div style={{fontSize:10,color:T.muted}}>{p.stock} in stock</div>
+                    </div>
+                    {inCart && <div style={{background:T.accent,color:'#fff',borderRadius:999,width:22,height:22,fontSize:11,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center'}}>{inCart.qty}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* RIGHT — BILL */}
+      <div className="card" style={{display:'flex',flexDirection:'column',overflow:'hidden'}}>
+        <div style={{padding:'16px 20px',borderBottom:`1px solid ${T.border}`,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <div>
+            <div style={{fontWeight:800,fontSize:15}}>Current Bill</div>
+            <div className="mono" style={{fontSize:11,color:T.accent}}>New Invoice</div>
+          </div>
+          <button className="btn btn-ghost" onClick={()=>{setCart([]);setCustomer(null);setDiscount(0);}} style={{fontSize:12,padding:'6px 12px'}}>🗑 Clear</button>
+        </div>
+
+        <div style={{padding:'12px 16px',borderBottom:`1px solid ${T.border}`}}>
+          <div style={{fontSize:11,color:T.muted,fontWeight:600,marginBottom:6}}>CUSTOMER</div>
+          {customer ? (
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <div style={{display:'flex',alignItems:'center',gap:10}}>
+                <div style={{width:32,height:32,borderRadius:9,background:T.accentG,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,color:T.accent,fontSize:13}}>{customer.name[0]}</div>
+                <div>
+                  <div style={{fontWeight:600,fontSize:13}}>{customer.name}</div>
+                  <div style={{fontSize:11,color:T.muted}}>🏅 {customer.tier} · {customer.loyalty_points} pts</div>
+                </div>
+              </div>
+              <button className="btn" onClick={()=>setCustomer(null)} style={{color:T.rose,background:'transparent',fontSize:18,padding:0}}>×</button>
+            </div>
+          ) : (
+            <select className="select" onChange={e=>{
+              const c=customers.find(x=>x.id===+e.target.value);
+              setCustomer(c||null);
+            }} style={{fontSize:12.5}}>
+              <option value="">Walk-in Customer</option>
+              {customers.map(c=><option key={c.id} value={c.id}>{c.name} ({c.tier})</option>)}
+            </select>
+          )}
+        </div>
+
+        <div style={{flex:1,overflow:'auto',padding:'8px 10px'}}>
+          {cart.length===0 ? (
+            <div style={{textAlign:'center',color:T.muted,padding:'36px 20px'}}>
+              <div style={{fontSize:40,marginBottom:12}}>🛒</div>
+              <div style={{fontWeight:600}}>Cart is empty</div>
+              <div style={{fontSize:12,marginTop:6}}>Scan or select products</div>
+            </div>
+          ) : cart.map((item,i)=>(
+            <div key={i} style={{display:'flex',alignItems:'center',gap:10,padding:'10px 8px',borderBottom:`1px solid ${T.border}`}}>
+              <span style={{fontSize:20,flexShrink:0}}>{item.emoji}</span>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:600,fontSize:12.5,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{item.name}</div>
+                <div style={{fontSize:11,color:T.muted}}>₹{item.price} +{item.tax_pct}% GST</div>
+              </div>
+              <div style={{display:'flex',alignItems:'center',gap:5,flexShrink:0}}>
+                <button className="btn" onClick={()=>updateQty(item.id,-1)} style={{width:24,height:24,borderRadius:7,background:T.cardAlt,color:T.text,border:`1px solid ${T.border}`,fontSize:13,display:'flex',alignItems:'center',justifyContent:'center'}}>−</button>
+                <span style={{fontWeight:700,fontSize:14,minWidth:20,textAlign:'center'}}>{item.qty}</span>
+                <button className="btn" onClick={()=>updateQty(item.id,+1)} style={{width:24,height:24,borderRadius:7,background:T.accentG,color:T.accent,border:`1px solid ${T.accent}44`,fontSize:13,display:'flex',alignItems:'center',justifyContent:'center'}}>+</button>
+              </div>
+              <div className="mono" style={{fontWeight:800,fontSize:13,minWidth:54,textAlign:'right'}}>₹{(item.price*item.qty).toLocaleString('en-IN')}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{padding:'14px 16px',borderTop:`1px solid ${T.border}`}}>
+          <div style={{display:'flex',flexDirection:'column',gap:7,marginBottom:14}}>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:13}}>
+              <span style={{color:T.muted}}>Subtotal</span>
+              <span className="mono">₹{subtotal.toFixed(2)}</span>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:13}}>
+              <span style={{color:T.muted}}>GST</span>
+              <span className="mono">₹{taxAmt.toFixed(2)}</span>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:13,alignItems:'center'}}>
+              <span style={{color:T.muted}}>Discount %</span>
+              <div style={{display:'flex',alignItems:'center',gap:6}}>
+                <input type="number" className="input mono" value={discount} onChange={e=>setDiscount(Math.max(0,Math.min(100,+e.target.value)))} style={{width:60,padding:'4px 8px',fontSize:12,textAlign:'center'}}/>
+                {discAmt>0 && <span className="mono" style={{color:T.rose,fontSize:12}}>-₹{discAmt.toFixed(0)}</span>}
+              </div>
+            </div>
+            <div className="divider"/>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:18,fontWeight:800}}>
+              <span>TOTAL</span>
+              <span style={{color:T.accent,fontFamily:"'Fira Code'"}}>₹{total.toFixed(2)}</span>
+            </div>
+          </div>
+
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:6,marginBottom:12}}>
+            {['UPI','Card','Cash','Credit'].map(m=>(
+              <button key={m} className="btn" onClick={()=>setPayMode(m)} style={{
+                padding:'8px 4px',borderRadius:9,fontSize:11,fontWeight:600,
+                background:payMode===m?T.accent:T.cardAlt,
+                color:payMode===m?'#fff':T.muted,
+                border:`1px solid ${payMode===m?T.accent:T.border}`,
+              }}>{m==='UPI'?'📱':m==='Card'?'💳':m==='Cash'?'💵':'🏦'} {m}</button>
+            ))}
+          </div>
+
+          {paid ? (
+            <div className="fade-up" style={{background:T.emeraldG,border:`1px solid ${T.emerald}44`,borderRadius:14,padding:20,textAlign:'center'}}>
+              <div style={{fontSize:32,marginBottom:8}}>✅</div>
+              <div style={{fontWeight:800,fontSize:16,color:T.emerald}}>Payment Successful!</div>
+              <div className="mono" style={{fontSize:12,color:T.muted,marginTop:4}}>{paid.invoice_no} · ₹{paid.total?.toFixed(2)}</div>
+              <div style={{fontSize:12,color:T.emerald,marginTop:4}}>+{Math.floor(paid.total/10)} loyalty points earned</div>
+            </div>
+          ) : (
+            <button className="btn btn-success" onClick={processPayment} disabled={!cart.length||processing}
+              style={{width:'100%',padding:14,fontSize:15,borderRadius:13,opacity:!cart.length?0.4:1,cursor:!cart.length?'not-allowed':'pointer'}}>
+              {processing ? <span className="spinner"/> : `💳 Collect ₹${total.toFixed(2)} via ${payMode}`}
+            </button>
+          )}
+          {cart.length>0 && !paid && (
+            <div style={{display:'flex',gap:8,marginTop:8}}>
+              <button className="btn btn-ghost" style={{flex:1,fontSize:12}}>🖨 Print</button>
+              <button className="btn btn-ghost" style={{flex:1,fontSize:12}}>📱 SMS</button>
+              <button className="btn btn-ghost" style={{flex:1,fontSize:12}}>📧 Email</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── BILLS LIST ────────────────────────────────────────────────────
+function BillsList() {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState('');
+  const [refunding, setRefunding] = useState(null);
+
+  const load = () => api(`/bills?branch_id=${user.branch_id}&q=${search}&limit=30`).then(setData);
+  useEffect(()=>{load();},[search]);
+
+  const refund = async (bid) => {
+    if (!confirm('Refund this bill? Stock will be restored.')) return;
+    setRefunding(bid);
+    try { await api(`/bills/${bid}/refund`,'POST'); load(); }
+    catch(e) { alert(e.message); }
+    finally { setRefunding(null); }
+  };
+
+  if (!data) return <Loader/>;
+  const totalRevenue = data.bills.filter(b=>b.status==='paid').reduce((s,b)=>s+b.total,0);
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Bills & Invoices</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>{data.total} total invoices</div>
+        </div>
+        <div style={{display:'flex',gap:10}}>
+          <input className="input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search invoice or customer…" style={{width:240}}/>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Revenue (Paid)" value={totalRevenue} prefix="₹" sub="Filtered results" color={T.accent} icon="💰"/>
+        <StatCard label="Total Bills" value={data.bills.length} sub="In view" color={T.emerald} icon="🧾"/>
+        <StatCard label="Avg Bill Value" value={Math.round(totalRevenue/Math.max(data.bills.filter(b=>b.status==='paid').length,1))} prefix="₹" sub="Per transaction" color={T.amber} icon="📊"/>
+        <StatCard label="Pending" value={data.bills.filter(b=>b.status==='pending').reduce((s,b)=>s+b.total,0).toFixed(0)} prefix="₹" sub="Outstanding" color={T.rose} icon="⏳"/>
+      </div>
+      <div className="card">
+        <div className="table-head" style={{gridTemplateColumns:'1.5fr 1.5fr 1fr 1fr 1fr 1fr 80px'}}>
+          <span>Invoice ID</span><span>Customer</span><span>Date</span><span>Items (Tax)</span><span>Mode</span><span>Total</span><span>Action</span>
+        </div>
+        {data.bills.map((b,i)=>(
+          <div key={i} className="table-row" style={{gridTemplateColumns:'1.5fr 1.5fr 1fr 1fr 1fr 1fr 80px'}}>
+            <span className="mono" style={{color:T.accent,fontSize:12}}>{b.invoice_no}</span>
+            <span style={{fontWeight:600}}>{b.customer_name}</span>
+            <span style={{color:T.muted,fontSize:12}}>{new Date(b.created_at).toLocaleDateString('en-IN')}</span>
+            <div>
+              <Badge status={b.status}/>
+              <span style={{fontSize:11,color:T.muted,marginLeft:6}}>₹{b.tax_amount?.toFixed(0)} GST</span>
+            </div>
+            <Badge status={b.payment_mode}/>
+            <span className="mono" style={{fontWeight:800}}>₹{b.total?.toLocaleString('en-IN')}</span>
+            {b.status==='paid'
+              ? <button className="btn" onClick={()=>refund(b.id)} disabled={refunding===b.id} style={{fontSize:11,padding:'5px 10px',borderRadius:7,background:T.roseG,color:T.rose,border:`1px solid ${T.rose}33`}}>
+                  {refunding===b.id?<span className="spinner"/>:'Refund'}
+                </button>
+              : <span style={{fontSize:11,color:T.muted}}>—</span>
+            }
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── PAYMENTS & ACCOUNTS ───────────────────────────────────────────
+function PaymentsAccounts() {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [entry, setEntry] = useState({description:'',category:'Expense',type:'debit',amount:''});
+
+  useEffect(()=>{ api(`/accounts?branch_id=${user.branch_id}&limit=20`).then(setData); },[]);
+
+  const addEntry = async () => {
+    try {
+      await api('/accounts','POST',{...entry,amount:+entry.amount,branch_id:user.branch_id});
+      setShowAdd(false);
+      api(`/accounts?branch_id=${user.branch_id}&limit=20`).then(setData);
+    } catch(e) { alert(e.message); }
+  };
+
+  if (!data) return <Loader/>;
+  const { summary, today_payment_split: split, entries } = data;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Payments & Accounts</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>Financial ledger & payment analytics</div>
+        </div>
+        <div style={{display:'flex',gap:10}}>
+          <button className="btn btn-ghost">↓ Export</button>
+          <button className="btn btn-primary" onClick={()=>setShowAdd(true)}>+ Record Entry</button>
+        </div>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Cash Balance" value={((summary.total_income-summary.total_expense)/1000).toFixed(1)+'K'} prefix="₹" sub="Current" color={T.emerald} icon="💰"/>
+        <StatCard label="Total Income" value={(summary.total_income/1000).toFixed(1)+'K'} prefix="₹" sub="All time" color={T.accent} icon="📈"/>
+        <StatCard label="Total Expense" value={(summary.total_expense/1000).toFixed(1)+'K'} prefix="₹" sub="All time" color={T.rose} icon="📉"/>
+        <StatCard label="Today's UPI" value={split.find(s=>s.payment_mode==='UPI')?.amount?.toFixed(0)||'0'} prefix="₹" sub="Digital payments" color={T.violet} icon="📱"/>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'1fr 300px',gap:16}}>
+        <div className="card">
+          <div style={{padding:'16px 20px',borderBottom:`1px solid ${T.border}`,fontWeight:700}}>General Ledger</div>
+          <div className="table-head" style={{gridTemplateColumns:'80px 1fr 100px 100px 110px'}}>
+            <span>Date</span><span>Description</span><span>Category</span><span>Amount</span><span>Balance</span>
+          </div>
+          {entries.map((a,i)=>(
+            <div key={i} className="table-row" style={{gridTemplateColumns:'80px 1fr 100px 100px 110px'}}>
+              <span style={{color:T.muted,fontSize:12}}>{new Date(a.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</span>
+              <span style={{fontWeight:500}}>{a.description}</span>
+              <span><span className="chip" style={{background:T.accentG,color:T.accent,fontSize:11}}>{a.category}</span></span>
+              <span className="mono" style={{fontWeight:700,color:a.type==='credit'?T.emerald:T.rose,fontSize:13}}>
+                {a.type==='credit'?'+':'-'}₹{a.amount?.toLocaleString('en-IN')}
+              </span>
+              <span className="mono" style={{fontSize:12,color:T.muted}}>₹{a.balance?.toLocaleString('en-IN')}</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div className="card" style={{padding:22}}>
+            <div style={{fontWeight:700,marginBottom:18}}>Today's Payment Modes</div>
+            {split.length===0 ? <div style={{color:T.muted,fontSize:13}}>No payments today</div> :
+              split.map((pm,i)=>{
+                const total = split.reduce((s,x)=>s+x.amount,0)||1;
+                const pct = Math.round((pm.amount/total)*100);
+                const colors={UPI:T.violet,Card:T.accent,Cash:T.emerald,Credit:T.amber};
+                return (
+                  <div key={i} style={{marginBottom:14}}>
+                    <div style={{display:'flex',justifyContent:'space-between',marginBottom:5}}>
+                      <span style={{fontSize:13,fontWeight:600}}>{pm.payment_mode}</span>
+                      <div style={{display:'flex',gap:10}}>
+                        <span className="mono" style={{fontSize:12,color:T.muted}}>₹{pm.amount?.toLocaleString('en-IN')}</span>
+                        <span style={{fontWeight:700,color:colors[pm.payment_mode]||T.accent,fontSize:12}}>{pct}%</span>
+                      </div>
+                    </div>
+                    <div className="progress">
+                      <div className="progress-fill" style={{width:`${pct}%`,background:colors[pm.payment_mode]||T.accent}}/>
+                    </div>
+                  </div>
+                );
+              })
+            }
+          </div>
+
+          <div className="card" style={{padding:22}}>
+            <div style={{fontWeight:700,marginBottom:14}}>GST Summary</div>
+            <div style={{display:'flex',justifyContent:'space-between',padding:'10px 0',borderBottom:`1px solid ${T.border}`}}>
+              <span style={{fontSize:13}}>5% Slab</span>
+              <span className="mono" style={{color:T.accent}}>₹{(summary.total_income*0.05/1.05).toFixed(0)}</span>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',padding:'10px 0',borderBottom:`1px solid ${T.border}`}}>
+              <span style={{fontSize:13}}>12% Slab</span>
+              <span className="mono" style={{color:T.accent}}>₹{(summary.total_income*0.08).toFixed(0)}</span>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',padding:'10px 0'}}>
+              <span style={{fontSize:13}}>18% Slab</span>
+              <span className="mono" style={{color:T.accent}}>₹{(summary.total_income*0.12).toFixed(0)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showAdd && (
+        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setShowAdd(false)}}>
+          <div className="modal">
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:22}}>
+              <div style={{fontWeight:800,fontSize:18}}>📝 Record Entry</div>
+              <button className="btn" onClick={()=>setShowAdd(false)} style={{background:'transparent',color:T.muted,fontSize:22,padding:0}}>×</button>
+            </div>
+            <div style={{display:'flex',flexDirection:'column',gap:14}}>
+              <div>
+                <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>DESCRIPTION</div>
+                <input className="input" placeholder="e.g., Rent Payment" value={entry.description} onChange={e=>setEntry(x=>({...x,description:e.target.value}))}/>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div>
+                  <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>TYPE</div>
+                  <select className="select" value={entry.type} onChange={e=>setEntry(x=>({...x,type:e.target.value}))}>
+                    <option value="credit">Credit (Income)</option>
+                    <option value="debit">Debit (Expense)</option>
+                  </select>
+                </div>
+                <div>
+                  <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>CATEGORY</div>
+                  <select className="select" value={entry.category} onChange={e=>setEntry(x=>({...x,category:e.target.value}))}>
+                    {['Income','Expense','Purchase','Transfer'].map(c=><option key={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>AMOUNT (₹)</div>
+                <input className="input" type="number" placeholder="0.00" value={entry.amount} onChange={e=>setEntry(x=>({...x,amount:e.target.value}))}/>
+              </div>
+              <div style={{display:'flex',gap:10,marginTop:8}}>
+                <button className="btn btn-ghost" onClick={()=>setShowAdd(false)} style={{flex:1}}>Cancel</button>
+                <button className="btn btn-primary" onClick={addEntry} style={{flex:2}}>Save Entry</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── CUSTOMERS ─────────────────────────────────────────────────────
+function Customers() {
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState('');
+
+  useEffect(()=>{ api(`/customers?q=${search}&limit=50`).then(setData); },[search]);
+  if (!data) return <Loader/>;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Customer Management</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>{data.total} registered customers</div>
+        </div>
+        <div style={{display:'flex',gap:10}}>
+          <input className="input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, phone, email…" style={{width:240}}/>
+          <button className="btn btn-primary">+ Add Customer</button>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Total Customers" value={data.stats.total} sub="All-time" color={T.accent} icon="👥"/>
+        <StatCard label="Diamond Members" value={data.stats.diamond} sub="Top tier" color={T.cyan} icon="💎"/>
+        <StatCard label="Gold Members" value={data.stats.gold} sub="Loyalty leaders" color={T.amber} icon="🥇"/>
+        <StatCard label="Avg Loyalty Pts" value={Math.round(data.stats.avg_points||0)} sub="Per customer" color={T.violet} icon="🏅"/>
+      </div>
+      <div className="card">
+        <div className="table-head" style={{gridTemplateColumns:'50px 1.5fr 1fr 1fr 80px 80px 80px 1fr'}}>
+          <span>ID</span><span>Name</span><span>Phone</span><span>Email</span><span>Tier</span><span>Points</span><span>Visits</span><span>Total Spend</span>
+        </div>
+        {data.customers.map((c,i)=>(
+          <div key={i} className="table-row" style={{gridTemplateColumns:'50px 1.5fr 1fr 1fr 80px 80px 80px 1fr'}}>
+            <span className="mono" style={{fontSize:11,color:T.muted}}>{c.id}</span>
+            <div style={{display:'flex',alignItems:'center',gap:10}}>
+              <div style={{width:30,height:30,borderRadius:9,background:T.accentG,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,color:T.accent,fontSize:13,flexShrink:0}}>{c.name[0]}</div>
+              <span style={{fontWeight:600}}>{c.name}</span>
+            </div>
+            <span className="mono" style={{fontSize:12,color:T.muted}}>{c.phone}</span>
+            <span style={{fontSize:12,color:T.muted}}>{c.email}</span>
+            <Badge status={c.tier}/>
+            <span style={{fontWeight:700,color:T.amber}}>{c.loyalty_points?.toLocaleString()}</span>
+            <span style={{color:T.muted}}>{c.visit_count}</span>
+            <span className="mono" style={{fontWeight:700,color:T.accent}}>₹{c.total_spent?.toLocaleString('en-IN')}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── MARKETING ─────────────────────────────────────────────────────
+function Marketing() {
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState('campaigns');
+  const [showNew, setShowNew] = useState(false);
+  const [nc, setNc] = useState({name:'',type:'Email',segment:'All Customers',message:''});
+
+  const load = () => api('/campaigns').then(setData);
+  useEffect(()=>{ load(); },[]);
+
+  const createCamp = async () => {
+    try { await api('/campaigns','POST',nc); setShowNew(false); load(); }
+    catch(e) { alert(e.message); }
+  };
+
+  const toggleAuto = async (id) => {
+    await api(`/automations/${id}/toggle`,'POST');
+    load();
+  };
+
+  if (!data) return <Loader/>;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Marketing Automation</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>Engage customers. Grow your business.</div>
+        </div>
+        <button className="btn btn-primary" onClick={()=>setShowNew(true)}>+ New Campaign</button>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Total Campaigns" value={data.stats.total} sub="All time" color={T.accent} icon="📢"/>
+        <StatCard label="Active Now" value={data.stats.active} sub="Running" color={T.emerald} icon="⚡"/>
+        <StatCard label="Total Reach" value={(data.stats.total_reach/1000).toFixed(1)+'K'} sub="Customers" color={T.amber} icon="👥"/>
+        <StatCard label="Campaign Revenue" value={(data.stats.total_revenue/1000).toFixed(1)+'K'} prefix="₹" sub="Attributed" color={T.violet} icon="💸"/>
+      </div>
+
+      <div style={{display:'flex',gap:4,background:T.cardAlt,borderRadius:12,padding:4,border:`1px solid ${T.border}`,width:'fit-content'}}>
+        {[['campaigns','📢 Campaigns'],['automation','⚡ Automations']].map(([k,l])=>(
+          <button key={k} className="btn" onClick={()=>setTab(k)} style={{
+            padding:'8px 18px',borderRadius:9,fontSize:13,fontWeight:600,
+            background:tab===k?T.accent:'transparent',color:tab===k?'#fff':T.muted,
+          }}>{l}</button>
+        ))}
+      </div>
+
+      {tab==='campaigns' && (
+        <div className="card">
+          <div className="table-head" style={{gridTemplateColumns:'2fr 1fr 1fr 70px 60px 60px 1fr 80px'}}>
+            <span>Campaign</span><span>Channel</span><span>Status</span><span>Reach</span><span>Opens</span><span>Conv</span><span>Revenue</span><span>Ends</span>
+          </div>
+          {data.campaigns.map((c,i)=>(
+            <div key={i} className="table-row" style={{gridTemplateColumns:'2fr 1fr 1fr 70px 60px 60px 1fr 80px'}}>
+              <div>
+                <div style={{fontWeight:600,fontSize:13}}>{c.name}</div>
+                <div className="mono" style={{fontSize:10,color:T.muted}}>CMP-{String(c.id).padStart(4,'0')}</div>
+              </div>
+              <span className="chip" style={{background:T.violetG,color:T.violet,fontSize:11}}>{c.type}</span>
+              <Badge status={c.status}/>
+              <span className="mono" style={{fontSize:12}}>{c.reach?.toLocaleString()}</span>
+              <span style={{fontWeight:700,color:T.emerald}}>{c.opens||'—'}%</span>
+              <span style={{fontWeight:700,color:T.accent}}>{c.conversions||'—'}%</span>
+              <span className="mono" style={{fontWeight:700,fontSize:12}}>{c.revenue>0?`₹${(c.revenue/1000).toFixed(0)}K`:'—'}</span>
+              <span style={{color:T.muted,fontSize:12}}>{c.ends_at||'Ongoing'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==='automation' && (
+        <div style={{display:'flex',flexDirection:'column',gap:10}}>
+          {data.automations.map((a,i)=>(
+            <div key={i} className="card" style={{padding:'18px 22px',display:'flex',alignItems:'center',gap:20}}>
+              <div style={{width:40,height:40,borderRadius:12,background:a.status==='active'?T.emeraldG:T.amberG,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,flexShrink:0}}>
+                {a.status==='active'?'⚡':'⏸'}
+              </div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:11,color:T.muted,fontWeight:600,textTransform:'uppercase',letterSpacing:'.08em',marginBottom:4}}>TRIGGER</div>
+                <div style={{fontWeight:700,fontSize:14}}>🎯 {a.trigger_event}</div>
+                <div style={{display:'flex',alignItems:'center',gap:8,marginTop:6}}>
+                  <span style={{fontSize:12,color:T.muted}}>→</span>
+                  <div style={{background:T.accentG,color:T.accent,padding:'4px 12px',borderRadius:8,fontSize:12,fontWeight:600}}>{a.action_desc}</div>
+                </div>
+              </div>
+              <div style={{textAlign:'right',flexShrink:0}}>
+                <Badge status={a.status}/>
+                <div style={{fontSize:11,color:T.muted,marginTop:6}}>{a.fired_count} triggered</div>
+              </div>
+              <button className="btn btn-ghost" onClick={()=>toggleAuto(a.id)} style={{fontSize:12,padding:'7px 14px'}}>
+                {a.status==='active'?'⏸ Pause':'▶ Resume'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showNew && (
+        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setShowNew(false)}}>
+          <div className="modal">
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:22}}>
+              <div style={{fontWeight:800,fontSize:18}}>📢 Create Campaign</div>
+              <button className="btn" onClick={()=>setShowNew(false)} style={{background:'transparent',color:T.muted,fontSize:22,padding:0}}>×</button>
+            </div>
+            <div style={{display:'flex',flexDirection:'column',gap:14}}>
+              <div>
+                <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>CAMPAIGN NAME</div>
+                <input className="input" placeholder="e.g., Holi Special Offer" value={nc.name} onChange={e=>setNc(x=>({...x,name:e.target.value}))}/>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div>
+                  <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>CHANNEL</div>
+                  <select className="select" value={nc.type} onChange={e=>setNc(x=>({...x,type:e.target.value}))}>
+                    {['Email','SMS','WhatsApp','Push Notification','Email + SMS','WhatsApp + Email'].map(o=><option key={o}>{o}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>SEGMENT</div>
+                  <select className="select" value={nc.segment} onChange={e=>setNc(x=>({...x,segment:e.target.value}))}>
+                    {['All Customers','Gold & Diamond','New Members','Inactive 30d','High-Value'].map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div style={{fontSize:11,color:T.muted,marginBottom:6,fontWeight:700}}>MESSAGE</div>
+                <textarea className="input" rows={4} placeholder="Write your message… Use {name}, {offer}, {code}" value={nc.message} onChange={e=>setNc(x=>({...x,message:e.target.value}))} style={{resize:'vertical'}}/>
+              </div>
+              <div style={{display:'flex',gap:10,marginTop:8}}>
+                <button className="btn btn-ghost" onClick={()=>setShowNew(false)} style={{flex:1}}>Cancel</button>
+                <button className="btn btn-primary" onClick={createCamp} style={{flex:2}}>🚀 Launch Campaign</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── INVENTORY ─────────────────────────────────────────────────────
+function Inventory() {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+
+  useEffect(()=>{ api(`/inventory?branch_id=${user.branch_id}`).then(setData); },[]);
+  if (!data) return <Loader/>;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Inventory Management</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>{data.low_stock_count} items below reorder point</div>
+        </div>
+        <div style={{display:'flex',gap:10}}>
+          <button className="btn btn-ghost">⟲ Sync</button>
+          <button className="btn btn-primary">+ Add Product</button>
+        </div>
+      </div>
+      {data.low_stock_count > 0 && (
+        <div style={{background:T.roseG,border:`1px solid ${T.rose}44`,borderRadius:14,padding:16,display:'flex',alignItems:'center',gap:16}}>
+          <span style={{fontSize:24}}>⚠</span>
+          <div>
+            <div style={{fontWeight:700,color:T.rose,marginBottom:4}}>Low Stock Alert — {data.low_stock_count} items</div>
+            <div style={{fontSize:13,color:T.muted}}>{data.low_stock.map(p=>p.name).join(', ')}</div>
+          </div>
+          <button className="btn btn-danger" style={{marginLeft:'auto'}}>Auto Reorder</button>
+        </div>
+      )}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Total SKUs" value={data.stats.total_skus} sub="Active products" color={T.accent} icon="📦"/>
+        <StatCard label="Low Stock" value={data.low_stock_count} sub="Need reorder" color={T.rose} icon="⚠"/>
+        <StatCard label="Stock Value (Cost)" value={(data.stats.stock_value/1000).toFixed(1)+'K'} prefix="₹" sub="At cost price" color={T.gold} icon="💰"/>
+        <StatCard label="Retail Value" value={(data.stats.retail_value/1000).toFixed(1)+'K'} prefix="₹" sub="Potential revenue" color={T.emerald} icon="💹"/>
+      </div>
+      <div className="card">
+        <div className="table-head" style={{gridTemplateColumns:'1fr 1.2fr 1fr 70px 80px 80px 80px 80px'}}>
+          <span>Barcode</span><span>Product</span><span>Category</span><span>Unit</span><span>Stock</span><span>Reorder</span><span>Cost</span><span>Price</span>
+        </div>
+        {data.products.map((p,i)=>{
+          const isLow = p.stock <= p.reorder_at;
+          return (
+            <div key={i} className="table-row" style={{gridTemplateColumns:'1fr 1.2fr 1fr 70px 80px 80px 80px 80px',background:isLow?T.roseG+'40':'transparent'}}>
+              <span className="mono" style={{fontSize:11,color:T.accent}}>{p.barcode}</span>
+              <span style={{fontWeight:600,fontSize:13}}>{p.emoji} {p.name}</span>
+              <span style={{fontSize:12}}><span className="chip" style={{background:T.violetG,color:T.violet,fontSize:10}}>{p.category}</span></span>
+              <span style={{fontSize:12,color:T.muted}}>{p.unit}</span>
+              <span className="mono" style={{fontWeight:700,color:isLow?T.rose:T.text}}>{p.stock} {isLow?'⚠':''}</span>
+              <span className="mono" style={{fontSize:12,color:T.muted}}>{p.reorder_at}</span>
+              <span className="mono" style={{fontSize:12,color:T.muted}}>₹{p.cost}</span>
+              <span className="mono" style={{fontWeight:700,color:T.emerald}}>₹{p.price}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── ANALYTICS ─────────────────────────────────────────────────────
+function Analytics() {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+  const [days, setDays] = useState(30);
+
+  useEffect(()=>{ api(`/analytics?branch_id=${user.branch_id}&days=${days}`).then(setData); },[days]);
+  if (!data) return <Loader/>;
+
+  const maxRev = Math.max(...data.daily_revenue.map(d=>d.revenue),1);
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:20}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div>
+          <h2 style={{fontSize:22,fontWeight:800}}>Advanced Analytics</h2>
+          <div style={{color:T.muted,fontSize:12,marginTop:3}}>Business intelligence from real data</div>
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          {[[7,'7D'],[14,'14D'],[30,'30D'],[90,'90D']].map(([d,l])=>(
+            <button key={d} className="btn" onClick={()=>setDays(d)} style={{
+              padding:'8px 16px',borderRadius:10,fontSize:12.5,
+              background:days===d?T.accent:T.cardAlt,
+              color:days===d?'#fff':T.muted,
+              border:`1px solid ${days===d?T.accent:T.border}`,
+            }}>{l}</button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:14}}>
+        <StatCard label="Total Revenue" value={(data.kpi.total_revenue/1000).toFixed(1)+'K'} prefix="₹" sub={`Last ${days} days`} color={T.accent} icon="💰"/>
+        <StatCard label="Total Bills" value={data.kpi.total_bills} sub="Transactions" color={T.emerald} icon="🧾"/>
+        <StatCard label="Avg Bill Value" value={Math.round(data.kpi.avg_bill||0)} prefix="₹" sub="Per transaction" color={T.amber} icon="📊"/>
+        <StatCard label="GST Collected" value={Math.round(data.kpi.total_gst||0)} prefix="₹" sub="Payable to govt." color={T.violet} icon="🏛"/>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:16}}>
+        <div className="card" style={{padding:24}}>
+          <div style={{fontWeight:700,marginBottom:18}}>Daily Revenue — Last {days} Days</div>
+          <div style={{display:'flex',alignItems:'flex-end',gap:3,height:140,overflow:'hidden'}}>
+            {data.daily_revenue.slice(-40).map((d,i)=>(
+              <div key={i} title={`${d.date}: ₹${d.revenue?.toLocaleString('en-IN')}`}
+                style={{flex:1,height:`${Math.max((d.revenue/maxRev)*100,2)}%`,
+                  background:`linear-gradient(180deg,${T.accent}cc,${T.violet}88)`,
+                  borderRadius:'3px 3px 0 0',minWidth:4,cursor:'pointer',transition:'opacity .2s',opacity:.8}}
+                onMouseEnter={e=>e.target.style.opacity='1'}
+                onMouseLeave={e=>e.target.style.opacity='.8'}/>
+            ))}
+          </div>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:T.muted,marginTop:8}}>
+            <span>{data.daily_revenue[0]?.date}</span>
+            <span>→ {data.daily_revenue.slice(-1)[0]?.date}</span>
+          </div>
+        </div>
+
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div className="card" style={{padding:22}}>
+            <div style={{fontWeight:700,marginBottom:16}}>Payment Methods</div>
+            {data.by_payment.map((p,i)=>{
+              const colors={UPI:T.violet,Card:T.accent,Cash:T.emerald,Credit:T.amber};
+              return (
+                <div key={i} style={{marginBottom:14}}>
+                  <div style={{display:'flex',justifyContent:'space-between',marginBottom:5}}>
+                    <span style={{fontSize:13,fontWeight:600}}>{p.payment_mode}</span>
+                    <span style={{fontWeight:700,color:colors[p.payment_mode]||T.accent}}>{p.pct}%</span>
+                  </div>
+                  <div className="progress">
+                    <div className="progress-fill" style={{width:`${p.pct||0}%`,background:colors[p.payment_mode]||T.accent}}/>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="card" style={{padding:22}}>
+            <div style={{fontWeight:700,marginBottom:14}}>Customer Tiers</div>
+            {[['Diamond',data.customer_stats.diamond,T.cyan],['Gold',data.customer_stats.gold,T.amber],['Silver',data.customer_stats.silver,T.muted],['Bronze',data.customer_stats.bronze,'#CD7F32']].map(([tier,count,color])=>(
+              <div key={tier} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:`1px solid ${T.border}`}}>
+                <Badge status={tier}/>
+                <span className="mono" style={{fontWeight:700,color}}>{count||0}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────
+const NAV = [
+  {id:'dashboard',icon:'⬡',label:'Dashboard'},
+  {id:'pos',icon:'🛒',label:'Point of Sale',parent:'billing'},
+  {id:'bills',icon:'🧾',label:'Bills & Invoices',parent:'billing'},
+  {id:'payments',icon:'💳',label:'Payments & Accounts'},
+  {id:'customers',icon:'👥',label:'Customers / CRM'},
+  {id:'marketing',icon:'📢',label:'Marketing'},
+  {id:'inventory',icon:'📦',label:'Inventory'},
+  {id:'analytics',icon:'📊',label:'Analytics'},
+];
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
+  const [page, setPage] = useState('dashboard');
+  const [collapsed, setCollapsed] = useState(false);
+  const [time, setTime] = useState(new Date());
+
+  useEffect(()=>{
+    const t = setInterval(()=>setTime(new Date()),1000);
+    const saved = localStorage.getItem('nexus_token');
+    const savedUser = localStorage.getItem('nexus_user');
+    if (saved && savedUser) {
+      setToken(saved);
+      setUser(JSON.parse(savedUser));
+    }
+    return ()=>clearInterval(t);
+  },[]);
+
+  const handleLogin = (u, t) => {
+    setUser(u); setToken(t);
+    localStorage.setItem('nexus_user', JSON.stringify(u));
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('nexus_token');
+    localStorage.removeItem('nexus_user');
+    setUser(null); setToken(null);
+  };
+
+  if (!user) return <LoginPage onLogin={handleLogin}/>;
+
+  const renderPage = () => {
+    switch(page) {
+      case 'dashboard': return <Dashboard/>;
+      case 'pos':       return <BillingPOS/>;
+      case 'bills':     return <BillsList/>;
+      case 'payments':  return <PaymentsAccounts/>;
+      case 'customers': return <Customers/>;
+      case 'marketing': return <Marketing/>;
+      case 'inventory': return <Inventory/>;
+      case 'analytics': return <Analytics/>;
+      default:          return <Dashboard/>;
+    }
+  };
+
+  const billingOpen = page==='pos'||page==='bills';
+
+  return (
+    <AuthCtx.Provider value={{user,token}}>
+      <style>{css}</style>
+      <div className="gridbg"/>
+      <div style={{display:'flex',height:'100vh',position:'relative',zIndex:1}}>
+
+        {/* SIDEBAR */}
+        <div style={{width:collapsed?64:230,background:T.card,borderRight:`1px solid ${T.border}`,display:'flex',flexDirection:'column',transition:'width .28s cubic-bezier(.4,0,.2,1)',overflow:'hidden',flexShrink:0,position:'relative',zIndex:50}}>
+          <div className="sidebar-glow"/>
+          <div style={{padding:'20px 16px 16px',borderBottom:`1px solid ${T.border}`,display:'flex',alignItems:'center',gap:10}}>
+            <div style={{width:36,height:36,borderRadius:11,background:`linear-gradient(135deg,${T.accent},#7C3AED)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:900,flexShrink:0,color:'#fff',boxShadow:`0 4px 20px ${T.accent}44`}}>N</div>
+            {!collapsed && <div>
+              <div style={{fontWeight:800,fontSize:15,letterSpacing:'-.3px'}}>NEXUS PRO</div>
+              <div style={{fontSize:9,color:T.muted,letterSpacing:'.1em',fontWeight:600}}>ENTERPRISE RETAIL</div>
+            </div>}
+          </div>
+
+          <div style={{flex:1,padding:'10px 8px',overflow:'auto',display:'flex',flexDirection:'column',gap:2}}>
+            {!collapsed && <div style={{fontSize:10,color:T.dim,fontWeight:700,letterSpacing:'.1em',textTransform:'uppercase',padding:'12px 10px 6px'}}>Platform</div>}
+
+            {/* Billing section header */}
+            {!collapsed && <div style={{fontSize:10,color:T.muted,fontWeight:700,padding:'8px 10px 4px',marginTop:4}}>📷 BILLING & POS</div>}
+            {NAV.filter(n=>n.parent==='billing').map(n=>(
+              <div key={n.id} className={`nav-link ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)} title={collapsed?n.label:''} style={collapsed?{}:{paddingLeft:20}}>
+                <span style={{fontSize:15,flexShrink:0,width:22,textAlign:'center'}}>{n.icon}</span>
+                {!collapsed && <span>{n.label}</span>}
+              </div>
+            ))}
+
+            {!collapsed && <div className="divider" style={{margin:'8px 4px'}}/>}
+
+            {NAV.filter(n=>!n.parent).map(n=>(
+              <div key={n.id} className={`nav-link ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)} title={collapsed?n.label:''}>
+                <span style={{fontSize:16,flexShrink:0,width:22,textAlign:'center'}}>{n.icon}</span>
+                {!collapsed && <span>{n.label}</span>}
+              </div>
+            ))}
+          </div>
+
+          <div style={{padding:'12px 10px',borderTop:`1px solid ${T.border}`}}>
+            <div style={{display:'flex',alignItems:'center',gap:10,padding:'8px 8px',borderRadius:10}}>
+              <div style={{width:32,height:32,borderRadius:9,background:`linear-gradient(135deg,${T.accent}88,#7C3AED88)`,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,fontSize:13,flexShrink:0}}>{user.name[0]}</div>
+              {!collapsed && <div style={{flex:1}}>
+                <div style={{fontWeight:700,fontSize:12}}>{user.name}</div>
+                <div style={{fontSize:10,color:T.accent}}>{user.role}</div>
+              </div>}
+              {!collapsed && <button className="btn" onClick={handleLogout} title="Sign out" style={{background:'transparent',color:T.muted,fontSize:16,padding:0}}>⏻</button>}
+            </div>
+          </div>
+        </div>
+
+        {/* MAIN */}
+        <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+          <div style={{height:56,background:T.card,borderBottom:`1px solid ${T.border}`,display:'flex',alignItems:'center',padding:'0 22px',gap:14,flexShrink:0}}>
+            <button className="btn btn-ghost" onClick={()=>setCollapsed(c=>!c)} style={{width:36,height:36,padding:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:15}}>☰</button>
+            <div style={{flex:1}}>
+              <input className="input" placeholder="⌘ Global search — bills, customers, products…" style={{maxWidth:340,padding:'8px 14px',fontSize:13}}/>
+            </div>
+            <div style={{display:'flex',alignItems:'center',gap:6}}>
+              <div className="glow-dot" style={{background:T.emerald,boxShadow:`0 0 6px ${T.emerald}`}}/>
+              <span className="mono" style={{fontSize:11,color:T.emerald}}>API Connected</span>
+            </div>
+            <div className="mono" style={{fontSize:12,color:T.muted}}>{time.toLocaleTimeString('en-IN')}</div>
+            <div style={{display:'flex',alignItems:'center',gap:7,padding:'6px 12px',background:T.accentG,borderRadius:9,border:`1px solid ${T.accent}33`}}>
+              <span style={{fontSize:13}}>🏪</span>
+              <span style={{fontSize:12,color:T.accent,fontWeight:700}}>{user.branch?.name||'All Branches'}</span>
+            </div>
+          </div>
+
+          <div style={{flex:1,overflow:'auto',padding:'22px 24px'}} className="fade-up" key={page}>
+            {renderPage()}
+          </div>
+        </div>
+      </div>
+
+      <button className="floating-btn" onClick={()=>setPage('pos')} title="Quick POS">▤</button>
+    </AuthCtx.Provider>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+</script>
+</body>
+</html>
